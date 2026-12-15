@@ -1,0 +1,19 @@
+{
+  "name": "opencode-ssh-image",
+  "version": "0.1.0",
+  "description": "A minimal macOS clipboard-to-SSH image bridge for OpenCode",
+  "type": "module",
+  "private": true,
+  "exports": { ".": "./src/index.ts" },
+  "bin": { "opencode-ssh-image": "./bin/upload.mjs" },
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.4.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
