@@ -32,7 +32,7 @@ function run(command, args, input, capture = false) {
 async function main() {
   const args = process.argv.slice(2);
   if (!args.length || args.includes('--help')) {
-    console.log('Usage: opencode-ssh-image <ssh-host> [--file image.png]\nRun on your Mac. Prints an image marker only after a successful upload.');
+    console.log('Usage: mac-opencode-ssh-images <ssh-host> [--file image.png]\nRun on your Mac. Prints an image marker only after a successful upload.');
     return;
   }
   if (args.length !== 1 && !(args.length === 3 && args[1] === '--file')) throw new Error('Invalid arguments. Use --help.');

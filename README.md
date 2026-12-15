@@ -1,4 +1,4 @@
-# opencode-ssh-image
+# mac-opencode-ssh-images
 
 A minimal **macOS clipboard → SSH → OpenCode image attachment** bridge.
 
@@ -30,15 +30,15 @@ OpenCode V1 is not supported. Later V2 releases may require compatibility update
 On your Mac:
 
 ```sh
-git clone https://github.com/W-M-R/opencode-ssh-image.git
-cd opencode-ssh-image
+git clone https://github.com/W-M-R/mac-opencode-ssh-images.git
+cd mac-opencode-ssh-images
 node bin/upload.mjs --help
 ```
 
 On the remote machine, clone the same repository into a persistent directory:
 
 ```sh
-git clone https://github.com/W-M-R/opencode-ssh-image.git ~/opencode-ssh-image
+git clone https://github.com/W-M-R/mac-opencode-ssh-images.git ~/mac-opencode-ssh-images
 ```
 
 Add the local plugin directory to the remote `~/.config/opencode/opencode.json` (or existing JSONC
@@ -47,7 +47,7 @@ configuration). **Merge this entry; do not replace unrelated settings.** Use the
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/home/YOUR_USER/opencode-ssh-image"]
+  "plugins": ["/home/YOUR_USER/mac-opencode-ssh-images"]
 }
 ```
 
@@ -59,7 +59,7 @@ V2 watches configuration; use `/reload` if needed. This project does not install
 Copy a screenshot with **Ctrl+Shift+Cmd+4**, then run this in a **local Mac terminal**:
 
 ```sh
-node /path/to/opencode-ssh-image/bin/upload.mjs YOUR_SSH_ALIAS
+node /path/to/mac-opencode-ssh-images/bin/upload.mjs YOUR_SSH_ALIAS
 ```
 
 Copy the printed marker, then in remote OpenCode type:
@@ -74,7 +74,7 @@ and referenced together (at most four markers per message).
 To copy the marker directly to the Mac clipboard after a successful upload:
 
 ```sh
-node /path/to/opencode-ssh-image/bin/upload.mjs YOUR_SSH_ALIAS | pbcopy
+node /path/to/mac-opencode-ssh-images/bin/upload.mjs YOUR_SSH_ALIAS | pbcopy
 ```
 
 This intentionally replaces the clipboard image with the marker text. Then Cmd+V works through
@@ -94,6 +94,7 @@ Use an SSH config alias for custom ports, ProxyJump, IPv6 or identity files.
 - PNG files only, at most 10 MiB each. Clipboard images are converted to PNG.
 - SSH uses normal user configuration, `BatchMode=yes`, and host-key verification. No credentials are stored.
 - Remote files live in `~/.cache/opencode-ssh-image/`, with private permissions on newly created files/directories.
+- The cache directory and `[[ssh-image:...]]` markers retain their original names for compatibility.
 - Uploaded images are retained so retries and repeated markers work. Remove individual images after use;
   deleting them prevents future submission of those markers. Already admitted inline attachments remain in OpenCode history.
 - Files are attached only to messages containing an explicit UUID marker; the plugin never selects a "latest image"
