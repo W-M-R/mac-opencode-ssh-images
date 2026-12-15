@@ -15,3 +15,4 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: swiftc -typecheck bin/clipboard.swift
+      - run: swiftc -swift-version 5 -typecheck native/PasteBridge.swift

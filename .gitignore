@@ -3,3 +3,5 @@ node_modules/
 *.png
 *.jpg
 coverage/
+__pycache__/
+*.pyc

@@ -96,7 +96,7 @@ test('CLI uploads through a mocked SSH transport and only prints markers on succ
   await writeFile(join(root, 'ssh'), '#!/bin/sh\ncat > "$CAPTURE"\nexit "${SSH_EXIT:-0}"\n', { mode: 0o755 });
   const env = { ...process.env, PATH: `${root}:${process.env.PATH}`, CAPTURE: join(root, 'received.png') };
   const cli = new URL('../bin/upload.mjs', import.meta.url);
-  const args = [cli.pathname, 'example', '--file', join(root, 'input.png')];
+  const args = [cli.pathname, 'example', '--file', join(root, 'input.png'), '--no-copy'];
   const success = spawnSync(process.execPath, args, { env, encoding: 'utf8' });
   assert.equal(success.status, 0, success.stderr);
   assert.match(success.stdout, /^\[\[ssh-image:[0-9a-f-]{36}\]\]\n$/);
@@ -104,4 +104,16 @@ test('CLI uploads through a mocked SSH transport and only prints markers on succ
   const failure = spawnSync(process.execPath, args, { env: { ...env, SSH_EXIT: '1' }, encoding: 'utf8' });
   assert.equal(failure.status, 1);
   assert.equal(failure.stdout, '');
+});
+
+test('path mode requires a verified remote file path and never prints an invalid response', async (t) => {
+  const root = await fixture(t);
+  await writeFile(join(root, 'input.png'), png);
+  await writeFile(join(root, 'ssh'), '#!/bin/sh\ncat >/dev/null\nprintf "invalid response\\n"\n', { mode: 0o755 });
+  const env = { ...process.env, PATH: `${root}:${process.env.PATH}` };
+  const result = spawnSync(process.execPath, [new URL('../bin/upload.mjs', import.meta.url).pathname,
+    'example', '--file', join(root, 'input.png'), '--path', '--no-copy'], { env, encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /invalid path/);
 });

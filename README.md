@@ -2,6 +2,29 @@
 
 A minimal **macOS clipboard → SSH → OpenCode image attachment** bridge.
 
+**Status:** the explicit marker workflow is implemented; seamless SSH Cmd+V is experimental and
+not end-to-end validated. See [CHANGELOG.md](CHANGELOG.md) for what was actually tested.
+
+## One-command local repair
+
+```sh
+node bin/repair.mjs --check
+node bin/repair.mjs
+```
+
+Repairs this project's invalid Kitty mapping, removes only its known unsafe VS Code Ctrl+V
+forwarding rules, and enables local OpenCode image preview/default paste bindings. Existing
+custom shortcuts and unrelated settings are preserved. Modified files are backed up beside
+the originals; rerunning is safe. Kitty is hot-reloaded when changed. Missing Kitty/VS Code
+files are skipped. VS Code JSONC is conservatively refused, not rewritten.
+
+**It does not start the bridge, access the clipboard, change a remote host or certify SSH paste.**
+Restore using the exact backup path printed by the tool, after reviewing intervening edits:
+`cp "EXACT_BACKUP_PATH" "ORIGINAL_PATH"`. Kitty local image paste uses Cmd+V forwarding to
+OpenCode's native Ctrl+V only in matching OpenCode windows; normal shell paste is unchanged.
+Remote OpenCode may still reject clipboard reads. Do not add the removed VS Code forwarding
+mapping back as an SSH fix.
+
 Works independently of Orca, VS Code and Kitty: no editor extension, background daemon,
 public listener, or OpenCode core patch. This is a third-party project, not an official OpenCode plugin.
 
@@ -26,6 +49,71 @@ shown before submission: this deliberately uses OpenCode's public prompt hook ra
 OpenCode V1 is not supported. Later V2 releases may require compatibility updates.
 
 ## Install
+
+### Direct Cmd+V bridge (experimental)
+
+The macOS bridge aims to make **copy image → Cmd+V in a remote OpenCode terminal** automatic:
+it uploads the image, then pastes the actual remote PNG path. OpenCode 2.4.1's native
+file-path paste handler reads that file into a draft image attachment; no marker hook is needed.
+
+After SSH and the local default host are configured:
+
+```sh
+node bin/install-bridge.mjs
+```
+
+This builds an ad-hoc signed `~/Applications/Mac OpenCode Images.app`, stores private settings
+outside the repository, and opens the app. **You must grant Accessibility permission yourself**
+in macOS System Settings, then reopen the app. No login item is installed.
+
+The bridge only intercepts image Cmd+V when Accessibility labels identify all of:
+a terminal, OpenCode, and the configured SSH alias. It fails closed otherwise, so terminal
+accessibility differences may prevent activation. VS Code, Kitty and Orca are intended targets,
+not yet end-to-end verified supported clients. It checks window and focus during upload and
+cancels insertion if either changes. Ordinary text paste passes through. Clipboard content is
+temporarily replaced with the uploaded path and restored after one second unless changed.
+
+Limitations: one configured SSH alias, Cmd+V only, no right-click paste, and UI permissions
+required. The bridge sees key events to recognize Cmd+V but does not record keys; it does not
+poll image contents or clipboard changes in the background. It does not auto-submit prompts.
+An uploaded file can remain cached even when insertion is cancelled. In-app tab changes not
+reflected in Accessibility cannot be fully detected. Do not use it for multiple remote hosts
+or terminals whose identity cannot be confirmed. Native attachment insertion and clipboard
+restoration timing require manual validation after permission is granted.
+
+This mode is experimental, not a claim that seamless paste is already validated in all clients.
+
+### Automatic setup (recommended)
+
+On your Mac, after cloning this repository:
+
+```sh
+node bin/install.mjs YOUR_SSH_ALIAS
+```
+
+This checks remote OpenCode V2, clones the plugin if absent, merges the plugin into remote
+JSON/JSONC configuration with a backup, and creates a local short command and default SSH host.
+It keeps existing checkouts without pulling or overwriting them. It never reads the clipboard.
+Run it again safely with the same host. Conflicting local launchers/hosts or ambiguous remote
+configuration cause an error rather than being silently overwritten. Review this repository's
+code before running: the installer explicitly executes its setup script on your remote host.
+
+Then copy a screenshot with **Ctrl+Shift+Cmd+4**, run:
+
+```sh
+~/.local/bin/mac-opencode-ssh-images
+```
+
+The upload marker is copied automatically. Paste into OpenCode, add a question and send.
+If `~/.local/bin` is already on PATH, just run `mac-opencode-ssh-images`.
+No shell configuration is edited. Local defaults are stored outside the repository at
+`~/.config/mac-opencode-ssh-images/settings.json`; they contain the SSH alias, not credentials.
+Do not commit that private settings file. Use `--no-copy` to leave the clipboard unchanged.
+
+If the remote plugin was already configured manually, `node bin/install.mjs YOUR_SSH_ALIAS --local-only`
+sets up only the local launcher and default host.
+
+### Manual setup
 
 On your Mac:
 
@@ -52,7 +140,7 @@ configuration). **Merge this entry; do not replace unrelated settings.** Use the
 ```
 
 OpenCode resolves `@opencode/plugin` at runtime. No `npm install` is required for normal use.
-V2 watches configuration; use `/reload` if needed. This project does not install or edit your configuration automatically.
+V2 watches configuration; use `/reload` if needed. The uploader does not edit configuration; the optional installer above does.
 
 ## Use
 
@@ -77,8 +165,8 @@ To copy the marker directly to the Mac clipboard after a successful upload:
 node /path/to/mac-opencode-ssh-images/bin/upload.mjs YOUR_SSH_ALIAS | pbcopy
 ```
 
-This intentionally replaces the clipboard image with the marker text. Then Cmd+V works through
-ordinary terminal text paste. Without `pbcopy`, the uploader leaves your clipboard unchanged.
+The uploader now copies the marker automatically on macOS, so the `pbcopy` pipe is optional.
+This intentionally replaces the clipboard image with the marker text. Use `--no-copy` to leave it unchanged.
 
 Or upload a saved PNG (also works from Linux with Node.js):
 

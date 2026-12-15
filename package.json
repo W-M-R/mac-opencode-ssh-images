@@ -1,6 +1,6 @@
 {
   "name": "mac-opencode-ssh-images",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A minimal macOS clipboard-to-SSH image bridge for OpenCode",
   "type": "module",
   "private": true,

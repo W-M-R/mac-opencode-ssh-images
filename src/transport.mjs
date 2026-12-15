@@ -23,6 +23,7 @@ try:
         created = True
         f.write(data)
     os.link(temporary, target)
+    print(str(target))
 finally:
     if created:
         temporary.unlink(missing_ok=True)
