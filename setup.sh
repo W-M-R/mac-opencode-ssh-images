@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-  printf '%s\n' 'Usage: bash setup.sh [SSH_ALIAS]' '       bash setup.sh --start|--stop|--status' 'Run on your Mac. Installs the remote plugin and bridge with login startup.' 'Omit the alias to reuse the saved host or enter one interactively.' 'Accessibility authorization and the VS Code terminal name remain manual.'
+  printf '%s\n' 'Usage: bash setup.sh [SSH_ALIAS]' '       bash setup.sh --start|--stop|--status' 'Run on your Mac. Installs the plugin and SSH-triggered bridge (no login startup).' 'Omit the alias to reuse the saved host or enter one interactively.' 'Accessibility authorization and the VS Code terminal name remain manual.'
   exit 0
 fi
 if [[ "$(uname -s)" != "Darwin" || -n "${SSH_CONNECTION:-}" ]]; then

@@ -70,7 +70,8 @@ bash setup.sh YOUR_SSH_ALIAS
 - 备份并合并远端 JSON / JSONC 配置，保留原有设置。
 - 创建本机短命令，记住默认 SSH 主机。
 - 构建、验证签名、关闭旧桥接并替换安装本机应用。
-- 通过用户级 LaunchAgent 启动桥接，并设置登录自动启动；日志保存在 `~/.config/mac-opencode-ssh-images/bridge.log`。
+- 备份并追加 SSH 托管配置：连接指定主机时自动启动桥接，覆盖手动 SSH 和 VS Code Remote SSH。
+- 不设置登录启动，并移除本工具旧版安装的 LaunchAgent；日志保存在 `~/.config/mac-opencode-ssh-images/bridge.log`。
 - 打开辅助功能设置，打印剩余手动步骤。**不会自动批准系统权限。**
 
 也可以运行 `bash setup.sh`，复用已保存的主机；首次运行会询问 SSH 别名。
@@ -88,7 +89,10 @@ bash setup.sh --start
 不会自动更新已有远端 clone、重启 OpenCode 会话或修改 shell/VS Code 快捷键；有配置冲突会停止，而不是覆盖。
 OpenCode 通常自动加载配置，必要时执行 `/reload`。正常使用无需 `npm install`。
 
-只安装上传标记流程、不需要后台桥接或登录启动时，仍可使用 `node bin/install.mjs YOUR_SSH_ALIAS`。
+以后连接指定 SSH 主机时自动启动；所有该主机的 SSH 连接断开后，桥接在约 5 分钟内退出（每 30 秒检查）。
+**跟随的是 SSH 连接，不是远端 OpenCode 进程。** VS Code 保持连接时桥接可能仍运行，但只接管确认属于 OpenCode 的图片粘贴。
+已有 VS Code 连接需重连一次才能触发。不会在系统登录时启动。
+只安装上传标记流程、不需要后台桥接时，仍可使用 `node bin/install.mjs YOUR_SSH_ALIAS`。
 
 ### 3. 发一张图片
 
@@ -185,22 +189,22 @@ Cmd+V → Mac 桥接读取图片 → SSH 上传 → 自动粘贴远端 PNG 路�
 node bin/install-bridge.mjs
 ```
 
-它会构建并安装 `~/Applications/Mac OpenCode Images.app`，通过 LaunchAgent 启动并设置登录自动启动。
+它会构建并安装 `~/Applications/Mac OpenCode Images.app` 并请求启动，不设置登录启动。
 你需要在 **系统设置 → 隐私与安全性 → 辅助功能** 中手动授权，然后运行 `bash setup.sh --start`。
 `bash setup.sh YOUR_SSH_ALIAS` 已包含这些安装步骤，不需要重复运行。
 
 ```bash
 bash setup.sh --status  # 查看运行状态与日志位置
 bash setup.sh --start   # 授权后启动 / 重启
-bash setup.sh --stop    # 停止当前服务，保留登录启动设置
+bash setup.sh --stop    # 停止当前桥接，下次 SSH 连接仍会自动启动
 ```
 
-要彻底取消登录启动，先停止服务，再移除本工具的配置：
-
-```bash
-node bin/bridge-service.mjs stop
-rm "$HOME/Library/LaunchAgents/io.github.w-m-r.mac-opencode-ssh-images.plist"
-```
+自动启动使用 `~/.ssh/config` 中带 `mac-opencode-ssh-images: begin/end` 标记的托管块，
+只对指定 Host 设置 `PermitLocalCommand yes` 和 `LocalCommand`。已有冲突会停止安装，保留原配置。
+如果想取消 SSH 自动启动，移除这段托管块，再运行 `bash setup.sh --stop`；不要删除其他 SSH 配置。
+上传器内部 SSH 禁用 LocalCommand，避免上传时递归启动桥接。
+若本机已有可用 Apple Development 签名身份，构建器优先尝试使用；否则回退到 ad-hoc。
+更新后是否需要重新授权仍由 macOS 决定，不保证授权自动保留。
 
 > **实验限制：**VS Code Remote SSH 已有用户实际确认直贴成功；Orca、Kitty 仍未端到端验证。
 > 合成 Cmd+V、终端身份识别和剪贴板恢复仍有时序风险，请勿把此模式视为稳定交付。

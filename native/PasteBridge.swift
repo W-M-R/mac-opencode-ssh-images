@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import Darwin
 
 let syntheticTag: Int64 = 0x4d4143494d47
 let maximumBytes = 10 * 1024 * 1024
@@ -29,11 +30,15 @@ final class Bridge {
     var busy = false
     var tap: CFMachPort?
     var timer: Timer?
+    var lifecycleTimer: Timer?
+    var lastSSH = ProcessInfo.processInfo.systemUptime
+    let exitAfterNoSSHSeconds: Double
 
-    init(host: String, node: String, uploader: String) {
+    init(host: String, node: String, uploader: String, exitAfterNoSSHSeconds: Double = 300) {
         self.host = host
         self.node = node
         self.uploader = uploader
+        self.exitAfterNoSSHSeconds = exitAfterNoSSHSeconds
     }
 
     func target() -> Target? {
@@ -191,6 +196,29 @@ final class Bridge {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         fputs("Paste bridge ready. Only confirmed OpenCode SSH terminals are eligible.\n", stderr)
+        if exitAfterNoSSHSeconds > 0 {
+            lifecycleTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                DispatchQueue.global(qos: .utility).async {
+                    let process = Process()
+                    process.executableURL = URL(fileURLWithPath: self.node)
+                    process.arguments = [URL(fileURLWithPath: self.uploader).deletingLastPathComponent().appendingPathComponent("ssh-state.mjs").path, self.host]
+                    process.standardOutput = FileHandle.nullDevice
+                    process.standardError = FileHandle.nullDevice
+                    do { try process.run(); process.waitUntilExit() }
+                    catch { return }
+                    let status = process.terminationStatus
+                    DispatchQueue.main.async {
+                        let now = ProcessInfo.processInfo.systemUptime
+                        if status == 0 { self.lastSSH = now }
+                        if status == 1 && !self.busy && now - self.lastSSH >= self.exitAfterNoSSHSeconds {
+                            fputs("No configured SSH connections for idle timeout; bridge exiting.\n", stderr)
+                            NSApplication.shared.terminate(nil)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -198,12 +226,12 @@ let application = NSApplication.shared
 application.setActivationPolicy(.accessory)
 let configuration = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/mac-opencode-ssh-images/bridge.json")
 guard let data = try? Data(contentsOf: configuration),
-      let settings = try? JSONSerialization.jsonObject(with: data) as? [String: String],
-      let host = settings["host"], let node = settings["node"], let uploader = settings["uploader"] else {
+       let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+       let host = settings["host"] as? String, let node = settings["node"] as? String, let uploader = settings["uploader"] as? String else {
     fputs("Missing bridge configuration; run the bridge installer first.\n", stderr)
     exit(1)
 }
-let bridge = Bridge(host: host, node: node, uploader: uploader)
+let bridge = Bridge(host: host, node: node, uploader: uploader, exitAfterNoSSHSeconds: settings["exitAfterNoSSHSeconds"] as? Double ?? 300)
 if CommandLine.arguments.contains("--diagnose-vscode") {
     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.VSCode").first else { exit(1) }
     let root = AXUIElementCreateApplication(app.processIdentifier)
@@ -222,7 +250,12 @@ if CommandLine.arguments.contains("--diagnose-vscode") {
     let terminal = label.contains("terminal") || label.contains("终端")
     let opencode = label.contains("opencode")
     print("VS Code target: terminal=\(terminal) opencode=\(opencode) configuredHost=\(label.contains(host.lowercased())) windowDepth=\(depth)")
+    print("No terminal contents logged. Ensure its tab name contains OpenCode and the window identifies the configured SSH alias.")
     exit(0)
 }
+let lockPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/mac-opencode-ssh-images/bridge.lock").path
+let lockFD = open(lockPath, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
+guard lockFD >= 0 else { fputs("Cannot open private bridge lock.\n", stderr); exit(1) }
+guard flock(lockFD, LOCK_EX | LOCK_NB) == 0 else { exit(0) }
 bridge.start()
 application.run()

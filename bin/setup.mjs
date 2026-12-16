@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import { validateHost } from '../src/transport.mjs';
-import { service } from './bridge-service.mjs';
+import { service, removeLoginAgent } from './bridge-service.mjs';
+import { installSSHStartup } from './ssh-setup.mjs';
 
 export function validateSetupArgs(args) {
   if (args.length > 1) throw new Error('Usage: bash setup.sh [SSH_ALIAS]');
@@ -36,11 +37,14 @@ async function main() {
   }
   if (!host) throw new Error('Specify your SSH alias: bash setup.sh ubuntu');
   validateHost(host);
+  if (host.includes('@')) throw new Error('Use an SSH Host alias for automatic startup, not user@host.');
   console.log(`[1/3] Installing remote plugin and local upload command for ${host}…`);
   script('./install.mjs', [host]);
   console.log('[2/3] Building and installing the Mac paste bridge…');
   script('./install-bridge.mjs', [host, '--build-only']);
-  console.log('[3/3] Starting the bridge and enabling login startup…');
+  console.log('[3/3] Configuring SSH-triggered startup (no login startup)…');
+  await installSSHStartup(host);
+  await removeLoginAgent();
   await service('start');
   spawnSync('/usr/bin/open', ['x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility']);
   console.log(`\nInstallation complete; image paste is not yet verified. Two manual steps remain:
@@ -53,7 +57,9 @@ async function main() {
 Copy a screenshot with Ctrl+Shift+Cmd+4, focus the OpenCode input, then Cmd+V.
 No messages are sent automatically. Ordinary text paste is unchanged.
 Status: bash setup.sh --status
-Stop now: bash setup.sh --stop (login startup remains enabled)
+Stop now: bash setup.sh --stop
+Future SSH connections start the bridge automatically; it exits after 5 minutes without matching SSH connections.
+Existing VS Code SSH connections must reconnect to trigger startup. No system login item is installed.
 Fallback: ~/.local/bin/mac-opencode-ssh-images
 No end-to-end paste test or model request was performed by setup.`);
 }

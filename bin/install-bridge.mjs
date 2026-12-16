@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateHost } from '../src/transport.mjs';
-import { service } from './bridge-service.mjs';
+import { service, removeLoginAgent } from './bridge-service.mjs';
 
 async function main() {
   const args = process.argv.slice(2);
@@ -45,11 +45,20 @@ async function main() {
 <key>LSUIElement</key><true/>
 </dict></plist>
 `);
-  const sign = spawnSync('/usr/bin/codesign', ['--force', '--sign', '-', newApp], { stdio: 'inherit' });
+  const identities = spawnSync('/usr/bin/security', ['find-identity', '-v', '-p', 'codesigning'], { encoding: 'utf8', timeout: 10000 });
+  const identity = identities.stdout?.match(/\b([A-F0-9]{40})\s+"Apple Development:[^"]+"/)?.[1];
+  let sign;
+  if (identity) {
+    sign = spawnSync('/usr/bin/codesign', ['--force', '--sign', identity, newApp], { encoding: 'utf8', timeout: 15000 });
+    if (sign.status === 0) console.log('Signed with your Apple Development identity; Accessibility approval may be retained, but is not guaranteed.');
+    else console.log('Development signing unavailable. Falling back to ad-hoc; Accessibility approval may be required again.');
+  }
+  if (!identity || sign.status !== 0) sign = spawnSync('/usr/bin/codesign', ['--force', '--sign', '-', newApp], { stdio: 'inherit' });
   if (sign.status !== 0) throw new Error('Local ad-hoc signing failed.');
   const verify = spawnSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', newApp], { stdio: 'inherit' });
   if (verify.status !== 0) throw new Error('Built app signature verification failed.');
   const executable = join(app, 'Contents/MacOS/PasteBridge');
+  await removeLoginAgent();
   await service('stop');
   const running = spawnSync('/bin/ps', ['-axo', 'pid=,comm='], { encoding: 'utf8' });
   if (running.status !== 0) throw new Error('Could not inspect existing bridge processes.');
@@ -79,7 +88,7 @@ async function main() {
     throw error;
   }
   await mkdir(directory, { recursive: true, mode: 0o700 });
-  await writeFile(join(directory, 'bridge.json'), JSON.stringify({ host, node: process.execPath, uploader: fileURLToPath(new URL('./upload.mjs', import.meta.url)) }) + '\n', { mode: 0o600 });
+  await writeFile(join(directory, 'bridge.json'), JSON.stringify({ host, node: process.execPath, uploader: fileURLToPath(new URL('./upload.mjs', import.meta.url)), exitAfterNoSSHSeconds: 300 }) + '\n', { mode: 0o600 });
   if (!buildOnly) await service('start');
   console.log('Bridge built and installed. Approve Accessibility in System Settings if needed.');
   console.log('Only confirmed OpenCode terminal + configured SSH alias are eligible.');

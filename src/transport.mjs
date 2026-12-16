@@ -35,6 +35,6 @@ export function quoteShell(value) {
 
 export function sshArguments(host, id) {
   validateHost(host);
-  return ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host,
+  return ['-T', '-o', 'PermitLocalCommand=no', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host,
     `python3 -c ${quoteShell(RECEIVER)} ${quoteShell(id)}`];
 }

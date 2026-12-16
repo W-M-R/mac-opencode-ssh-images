@@ -1,5 +1,14 @@
 # Changes and validation record
 
+## Unreleased — SSH-triggered lifecycle
+
+- Replaced login startup with an idempotent, backed-up SSH LocalCommand block, validated through `ssh -G`; conflicting existing settings are refused.
+- Manual SSH and VS Code Remote SSH connections to the configured alias request a detached bridge. Internal upload/setup SSH disables LocalCommand to prevent recursive activation.
+- The native bridge uses a private flock for single-instance operation and checks matching SSH destinations every 30 seconds; it exits after five minutes without connections. It follows SSH lifetime, not remote OpenCode lifetime.
+- Setup removes only this tool's owned old LaunchAgent. Manual start/stop/status now operate on the actual bridge process without creating login items.
+- Development signing is attempted when a local identity exists, with bounded fallback to ad-hoc; Accessibility approval is never bypassed or guaranteed to persist.
+- Verified on the developer Mac: setup removes the old login plist, Apple Development signing succeeds, the bridge reports ready, and a new real SSH connection restarts a stopped bridge. Five-minute automatic exit and post-update VS Code screenshot paste remain to be manually verified.
+
 ## Unreleased — One-command setup
 
 - Added root `setup.sh`: local Mac dependency checks, saved/interactive SSH alias, remote plugin installation, local bridge installation and user LaunchAgent login startup.

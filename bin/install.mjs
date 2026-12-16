@@ -34,7 +34,7 @@ async function main() {
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (!args.includes('--local-only')) {
     const python = await readFile(new URL('./setup-remote.py', import.meta.url), 'utf8');
-    const result = spawnSync('ssh', ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, 'python3 -'],
+    const result = spawnSync('ssh', ['-T', '-o', 'PermitLocalCommand=no', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, 'python3 -'],
       { input: python, stdio: ['pipe', 'inherit', 'inherit'], timeout: 120000 });
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error('Remote setup failed. No local defaults changed.');
