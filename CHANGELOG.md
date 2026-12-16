@@ -1,5 +1,14 @@
 # Changes and validation record
 
+## Unreleased — One-command setup
+
+- Added root `setup.sh`: local Mac dependency checks, saved/interactive SSH alias, remote plugin installation, local bridge installation and user LaunchAgent login startup.
+- Added bridge service start/stop/status commands and private local logs. Authorization remains manual; no permission bypass or automatic message submission.
+- Bridge builds into a staging bundle and verifies signatures before stopping the old process and replacing the installed app; installation failures restore the previous bundle.
+- VS Code Remote SSH user confirmed direct screenshot paste works after starting the bridge and identifying the OpenCode terminal. This is not a claim that Orca/Kitty or model vision were verified.
+- LaunchAgent has no KeepAlive restart loop: after granting Accessibility, run the start command once.
+- Actual `bash setup.sh ubuntu` installed successfully on the developer Mac and exited the old detached bridge. LaunchAgent loaded, but the new app required Accessibility approval; service log reported this explicitly. Login-after-reboot and post-authorization paste are not yet retested.
+
 ## 0.2.0 — Automatic setup, repair and experimental direct paste
 
 ### Saved implementation
